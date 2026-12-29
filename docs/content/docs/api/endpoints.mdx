@@ -1034,7 +1034,7 @@ The `listing` routes publish an app to the [community directory](./oauth.mdx#pub
 
 ### Operations
 
-Both `PATCH /outreach/settings` and `PATCH /outreach/settings/merge` require a `settings` object. Use the second path for partial edits during a rolling upgrade. For example, `{"settings":{"inbox_tagging":{"hold_on_not_now":true}}}` updates one option. Nested objects merge with saved values, omitted fields stay unchanged and arrays replace the corresponding lists. A missing or null envelope or an unknown setting returns `400` without saving. Success returns `204`.
+Both `PATCH /outreach/settings` and `PATCH /outreach/settings/merge` accept the fields at the top level or inside one `settings` object. Do not combine the two forms. Use the second path for partial edits during a rolling upgrade. For example, `{"inbox_tagging":{"hold_on_not_now":true}}` and `{"settings":{"inbox_tagging":{"hold_on_not_now":true}}}` update the same option. Nested objects merge with saved values, omitted fields stay unchanged and arrays replace the corresponding lists. An empty body, a null or non-object `settings` wrapper or an unknown setting returns `400` without saving. Success returns `204`.
 
 | Method | Path | API Permission |
 |--------|------|----------------|

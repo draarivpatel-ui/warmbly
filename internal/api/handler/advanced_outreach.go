@@ -38,14 +38,28 @@ func (h *Handler) UpdateOutreachSettings(c *gin.Context) {
 		errx.JSON(c, errx.New(errx.BadRequest, "invalid user id"))
 		return
 	}
-	var req struct {
-		Settings map[string]any `json:"settings" binding:"required"`
-	}
-	if err := errx.DecodeStrictJSON(c.Request.Body, &req, "Wrap all changes in a single settings object."); err != nil {
+	var body map[string]any
+	if err := errx.DecodeStrictJSON(c.Request.Body, &body, "Send the fields to change, either at the top level or in one settings object."); err != nil {
 		errx.JSON(c, err)
 		return
 	}
-	if xerr := h.AdvancedService.UpdateOrganizationSettings(c.Request.Context(), *orgID, userID, req.Settings); xerr != nil {
+	patch := body
+	if raw, wrapped := body["settings"]; wrapped {
+		if len(body) != 1 {
+			errx.JSON(c, errx.New(errx.BadRequest, "Send either a settings object or top-level settings fields, not both."))
+			return
+		}
+		settings, ok := raw.(map[string]any)
+		if !ok {
+			errx.JSON(c, errx.New(errx.BadRequest, "The settings object must be a JSON object."))
+			return
+		}
+		patch = settings
+	} else if len(body) == 0 {
+		errx.JSON(c, errx.New(errx.BadRequest, "Send at least one setting to change."))
+		return
+	}
+	if xerr := h.AdvancedService.UpdateOrganizationSettings(c.Request.Context(), *orgID, userID, patch); xerr != nil {
 		errx.JSON(c, xerr)
 		return
 	}

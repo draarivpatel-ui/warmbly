@@ -23027,7 +23027,7 @@
       "patch": {
         "operationId": "deliverability-ops_update_settings",
         "summary": "Update outreach settings",
-        "description": "Replaces the organization's advanced outreach settings with the supplied object (upserted, not deep-merged). A field the object omits takes its default, not its previous value. Returns no body.",
+        "description": "Updates selected fields in the organization's advanced outreach settings. Nested objects merge with the current settings, omitted fields keep their values, and arrays replace the corresponding lists. Accepts either the flat object returned by GET or the same fields inside a settings object. Returns no body.",
         "tags": [
           "deliverability-ops"
         ],
@@ -79355,15 +79355,36 @@
         }
       },
       "UpsertOutreachSettingsRequest": {
-        "type": "object",
-        "required": [
-          "settings"
-        ],
-        "properties": {
-          "settings": {
-            "$ref": "#/components/schemas/AdvancedOutreachSettings"
+        "description": "Either the flat object returned by GET /outreach/settings, or the same fields inside a settings object. The forms must not be combined.",
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdvancedOutreachSettings"
+              },
+              {
+                "minProperties": 1,
+                "not": {
+                  "required": [
+                    "settings"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "settings"
+            ],
+            "properties": {
+              "settings": {
+                "$ref": "#/components/schemas/AdvancedOutreachSettings"
+              }
+            },
+            "additionalProperties": false
           }
-        }
+        ]
       },
       "IngestDeliverabilityEventRequest": {
         "type": "object",

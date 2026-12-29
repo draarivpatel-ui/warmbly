@@ -133,15 +133,13 @@ The `unsubscribe` block is the workspace default for the opt-out appended after 
 
 For a partial edit during an upgrade, use `PATCH /outreach/settings/merge`. It accepts the same body. Older servers reject that path, so the caller can retry once the upgrade finishes.
 
-Wrap the fields to change in a `settings` object. Nested objects merge with the workspace's current settings. Omitted fields keep their values and arrays replace the corresponding lists. A missing or null `settings` object, unknown fields or a null scalar setting returns `400` without saving anything.
+Send the fields to change either at the top level, in the same shape the GET response returns, or inside a `settings` object. `{"bounce_pipeline": {...}}` and `{"settings": {"bounce_pipeline": {...}}}` make the same change. Do not combine the two forms. Nested objects merge with the workspace's current settings. Omitted fields keep their values and arrays replace the corresponding lists. An empty body, a null or non-object `settings` wrapper, unknown fields or a null scalar setting returns `400` without saving anything.
 
 Auth: **Scope** `WRITE_CAMPAIGNS` · **Org permission** `manage_settings`
 
 ### Request body
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `settings` | object | Yes | Any subset of the fields in the GET response. |
+Any subset of the fields in the GET response, either at the top level or inside `settings`.
 
 ```json
 {

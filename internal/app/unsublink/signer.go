@@ -11,10 +11,13 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"net"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/warmbly/warmbly/internal/pkg/safehttp"
 )
 
 // Validity is how long a minted link keeps working. CASL wants an opt-out to
@@ -55,9 +58,9 @@ type Signer struct {
 	readUntil time.Time
 }
 
-// New builds a signer. baseURL is the public origin of the API (the process
-// that serves /unsubscribe); empty means links cannot be minted and Enabled
-// reports false.
+// New builds a signer. baseURL is the origin of the API (the process that
+// serves /unsubscribe); empty means links cannot be minted and a non-public
+// one is never used as the fallback recipients see.
 func New(secret, baseURL string) *Signer {
 	return NewWithReadKeys(secret, baseURL, nil, time.Time{})
 }
@@ -77,9 +80,59 @@ func deriveKey(secret string) []byte {
 	return mac.Sum(nil)
 }
 
-// Enabled reports whether the signer knows a public origin to mint links on.
+// Enabled reports whether the signer has an API origin and key.
 func (s *Signer) Enabled() bool {
 	return s != nil && s.baseURL != "" && len(s.key) > 0
+}
+
+// PublicOrigin reports whether raw is an absolute http(s) origin a recipient can reach.
+func PublicOrigin(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return false
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return false
+	}
+	host := strings.TrimRight(strings.ToLower(u.Hostname()), ".")
+	if host == "" {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return !safehttp.IsBlockedIP(ip)
+	}
+	// Browsers read shorthand, octal and hexadecimal IPv4 forms net.ParseIP
+	// does not. They end in a numeric label, which a public DNS name never can.
+	if ipv4Shaped(host) {
+		return false
+	}
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".test") {
+		return false
+	}
+	return strings.Contains(host, ".")
+}
+
+func ipv4Shaped(host string) bool {
+	last := host
+	if i := strings.LastIndexByte(host, '.'); i >= 0 {
+		last = host[i+1:]
+	}
+	if strings.HasPrefix(last, "0x") || strings.HasPrefix(last, "0X") {
+		return len(last) > 2
+	}
+	if last == "" {
+		return false
+	}
+	return strings.Trim(last, "0123456789") == ""
+}
+
+// CanMintOn reports whether a link on origin, or the API origin when origin is
+// empty, is one a recipient can reach.
+func (s *Signer) CanMintOn(origin string) bool {
+	if !s.Enabled() {
+		return false
+	}
+	return PublicOrigin(s.originFor(origin))
 }
 
 // Token mints the bare token for the given recipient.
@@ -125,14 +178,18 @@ func (s *Signer) TicketURL(origin, token string) string {
 // urlFor puts a token on an origin, falling back to the API origin for a
 // workspace with no verified tracking domain of its own.
 func (s *Signer) urlFor(origin, token string) string {
-	if !s.Enabled() || token == "" {
+	if !s.CanMintOn(origin) || token == "" {
 		return ""
 	}
+	return s.originFor(origin) + Path + token
+}
+
+func (s *Signer) originFor(origin string) string {
 	base := strings.TrimRight(strings.TrimSpace(origin), "/")
-	if base == "" {
+	if base == "" && s != nil {
 		base = s.baseURL
 	}
-	return base + Path + token
+	return base
 }
 
 // Verify checks the token's signature and expiry and returns its claims.

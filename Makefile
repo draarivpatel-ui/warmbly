@@ -541,6 +541,7 @@ comma := ,
 # localhost when PUBLIC_HOST is unset, else PUBLIC_HOST. Used to build the
 # browser-facing URLs handed to the frontends and the backend.
 WEB_HOST := $(if $(PUBLIC_HOST),$(PUBLIC_HOST),localhost)
+DEV_API_PUBLIC_URL = $(if $(strip $(API_PUBLIC_URL)),$(strip $(API_PUBLIC_URL)),http://$(WEB_HOST):8080)
 
 # `--host 0.0.0.0` only when exposing; empty (default localhost bind) otherwise.
 VITE_HOST_FLAG := $(if $(PUBLIC_HOST),--host 0.0.0.0,)
@@ -647,6 +648,7 @@ backend:
 	GRAPHKIT_API_URL=$(GRAPHKIT_API_URL) \
 	GRAPHKIT_API_KEY=$(GRAPHKIT_API_KEY) \
 	API_HOST=0.0.0.0:8080 \
+	API_PUBLIC_URL=$(DEV_API_PUBLIC_URL) \
 	FORMS_DOMAIN=localhost:$(FORMS_PORT) \
 	PORTAL_DOMAIN=localhost:$(PORTAL_PORT) \
 	PORTAL_EDGE_TOKEN=$(PORTAL_EDGE_TOKEN_DEV) \

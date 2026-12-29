@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/warmbly/warmbly/internal/app/unsublink"
 	"github.com/warmbly/warmbly/internal/models"
 	"github.com/warmbly/warmbly/internal/repository"
 )
@@ -182,5 +183,25 @@ func TestPreviewEmailShowsAICopyForTheLead(t *testing.T) {
 	p = render(&tasksService{leadReview: previewReviewRepo{}, campaignProgressRepo: written}, lead)
 	if p.Lead || strings.Contains(p.BodyHTML, "Loved the Acme launch.") || strings.Contains(p.BodyPlain, "Loved the Acme launch.") {
 		t.Fatalf("non-lead preview read campaign copy: %+v", p)
+	}
+}
+
+func TestPreviewEmailUsesTheSendPathOptOutOrigin(t *testing.T) {
+	service := &tasksService{unsubLinks: unsublink.New("secret", "http://localhost:8080")}
+	verified := &models.Email{TrackingDomain: "t.acme.com", TrackingDomainVerified: true}
+	campaign := &models.Campaign{}
+
+	withDomain := service.PreviewEmail(context.Background(), uuid.Nil, EmailPreviewInput{
+		BodyHTML: "{{.UnsubscribeLink}}", Contact: models.Contact{}, Campaign: campaign, Account: verified,
+	})
+	if !strings.Contains(withDomain.BodyHTML, "https://t.acme.com/unsubscribe/"+unsublink.ExampleTicket) {
+		t.Fatalf("verified sender preview lost its unsubscribe origin: %q", withDomain.BodyHTML)
+	}
+
+	plain := service.PreviewEmail(context.Background(), uuid.Nil, EmailPreviewInput{
+		BodyHTML: "{{.UnsubscribeLink}}", Contact: models.Contact{}, Campaign: campaign, Account: &models.Email{},
+	})
+	if strings.Contains(plain.BodyHTML, "/unsubscribe/") {
+		t.Fatalf("localhost preview kept an unsubscribe link: %q", plain.BodyHTML)
 	}
 }

@@ -191,3 +191,49 @@ func TestPlainTextCampaignPrintsTheAddress(t *testing.T) {
 		t.Errorf("plain-text opt-out:\n%s", bodyPlain)
 	}
 }
+
+// The campaign mail builder must never put a link only the install itself can
+// open into a recipient's mail. With no public fallback the existing reply
+// opt-out is what remains, and no ticket row is spent on an address that will
+// never ship.
+func TestLocalhostUnsubscribeLinkIsNeverSent(t *testing.T) {
+	tickets := &fakeUnsubTickets{}
+	s := &tasksService{
+		unsubLinks:   unsublink.New("secret", "http://localhost:8080"),
+		unsubTickets: tickets,
+	}
+	orgID, campaignID, contactID := uuid.New(), uuid.New(), uuid.New()
+	campaign := &models.Campaign{ID: campaignID, UnsubscribeHeader: true, UnsubscribeMode: string(models.UnsubscribeModeLink)}
+	account := &models.Email{}
+
+	link := s.mintUnsubscribeLink(context.Background(), resolveOptOutOrigin(account, campaign), orgID, campaignID, contactID)
+	if link != "" {
+		t.Fatalf("minted a link recipients cannot open: %q", link)
+	}
+	if tickets.calls != 0 {
+		t.Fatalf("stored %d tickets for a link that was never sent", tickets.calls)
+	}
+
+	optOut := models.UnsubscribeSettings{Mode: models.UnsubscribeModeLink}.Effective(campaign.UnsubscribeMode)
+	bodyHTML, bodyPlain := appendOptOut("<p>Hi</p>", "Hi", optOut, link)
+	if strings.Contains(bodyHTML, "localhost") || strings.Contains(bodyPlain, "localhost") {
+		t.Fatalf("localhost reached the body: html=%q plain=%q", bodyHTML, bodyPlain)
+	}
+	if !strings.Contains(bodyPlain, "just reply") {
+		t.Fatalf("link mode did not fall back to the reply opt-out line: html=%q plain=%q", bodyHTML, bodyPlain)
+	}
+	headerURL := ""
+	if campaign.UnsubscribeHeader {
+		headerURL = link
+	}
+	if headerURL != "" {
+		t.Fatalf("localhost reached List-Unsubscribe: %q", headerURL)
+	}
+
+	account.TrackingDomain = "t.acme.com"
+	account.TrackingDomainVerified = true
+	link = s.mintUnsubscribeLink(context.Background(), resolveOptOutOrigin(account, campaign), orgID, campaignID, contactID)
+	if !strings.HasPrefix(link, "https://t.acme.com/unsubscribe/") {
+		t.Fatalf("a verified tracking domain no longer mints: %q", link)
+	}
+}

@@ -180,3 +180,81 @@ func TestAnUnusableSignerMintsNothingAndNeverPanics(t *testing.T) {
 		}
 	}
 }
+
+func TestNonPublicOriginsMintNoLink(t *testing.T) {
+	org, camp, contact := uuid.New(), uuid.New(), uuid.New()
+	now := time.Now()
+
+	for _, origin := range []string{
+		"http://localhost:8080",
+		"http://LOCALHOST:8080",
+		"http://localhost.",
+		"http://sub.localhost.",
+		"http://inside.local",
+		"https://inside.test",
+		"http://api",
+		"http://api:8080",
+		"http://127.0.0.1:8080",
+		"http://127.1",
+		"http://0177.0.0.1",
+		"http://0x7f.0.0.1",
+		"http://1.2.3.999",
+		"http://10.0.0.4",
+		"http://172.16.0.4",
+		"http://192.168.1.10:8080",
+		"http://169.254.1.1",
+		"http://100.64.0.1",
+		"http://[::1]:8080",
+		"http://[fe80::1]",
+		"http://[fd00::1]",
+		"http://[::ffff:127.0.0.1]",
+		"ftp://api.example.com",
+		"api.example.com",
+	} {
+		s := New("secret", origin)
+		if got := s.URL(org, camp, contact, now); got != "" {
+			t.Errorf("URL on %s = %q, want none", origin, got)
+		}
+		if got := s.TicketURL("", ExampleTicket); got != "" {
+			t.Errorf("TicketURL on %s = %q, want none", origin, got)
+		}
+		if s.CanMintOn("") {
+			t.Errorf("CanMintOn accepted %s", origin)
+		}
+	}
+}
+
+func TestPublicOriginsStillMintLinks(t *testing.T) {
+	org, camp, contact := uuid.New(), uuid.New(), uuid.New()
+	now := time.Now()
+
+	for _, origin := range []string{
+		"https://api.example.com",
+		"http://api.example.com:8080",
+		"http://1.1.1.1:8080",
+		"http://[2606:4700:4700::1111]",
+	} {
+		s := New("secret", origin)
+		if got := s.URL(org, camp, contact, now); got == "" {
+			t.Errorf("URL on %s is empty", origin)
+		}
+		if !s.CanMintOn("") {
+			t.Errorf("CanMintOn refused %s", origin)
+		}
+	}
+}
+
+// A verified workspace domain is the public origin even when the install's own
+// API address is only local.
+func TestCustomOriginMintsWhenTheAPIOriginIsLocal(t *testing.T) {
+	s := New("secret", "http://localhost:8080")
+	org, camp, contact := uuid.New(), uuid.New(), uuid.New()
+	now := time.Now()
+
+	if got := s.URLOn("https://t.acme.com", org, camp, contact, now); !strings.HasPrefix(got, "https://t.acme.com/unsubscribe/") {
+		t.Fatalf("verified custom origin did not mint: %q", got)
+	}
+	if got := s.URLOn("https://t.acme.test", org, camp, contact, now); got != "" {
+		t.Fatalf("non-public custom origin minted: %q", got)
+	}
+}

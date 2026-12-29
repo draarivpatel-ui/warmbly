@@ -201,9 +201,10 @@ type tasksService struct {
 	// sentCopies is what a threaded follow-up quotes; nil sends it unquoted.
 	sentCopies SentCopyReader
 
-	// unsubLinks builds the per-recipient unsubscribe addresses. Nil or
-	// disabled means no link can be minted: the List-Unsubscribe header is
-	// left off and link-mode footers fall back to the text line.
+	// unsubLinks builds the per-recipient unsubscribe addresses. Nil, disabled
+	// or no recipient-reachable origin means no link can be minted: the
+	// List-Unsubscribe header is left off and link-mode footers fall back to
+	// the text line.
 	unsubLinks *unsublink.Signer
 	// unsubTickets stores the short form of those links. Nil-safe: without it
 	// the address is the signed token, which is longer but works the same.

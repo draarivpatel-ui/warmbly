@@ -1858,6 +1858,11 @@ func main() {
 		if aware, ok := advancedService.(advanced.AttachmentAware); ok {
 			aware.WireAttachments(attachmentRepoForHandler)
 		}
+		// Preflight judges the opt-out link by the same signer and verified-domain
+		// choice the send itself uses.
+		if aware, ok := advancedService.(advanced.UnsubscribeLinkAware); ok {
+			aware.WireUnsubscribeLinks(unsubSigner, tasks.ResolveOptOutOrigin)
+		}
 
 		// Migrations from other outreach tools; the mailbox importer is wired once it exists.
 		toolMigrationDeps := toolmigrate.Deps{

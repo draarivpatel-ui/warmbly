@@ -89,7 +89,7 @@ A mailbox or campaign with a verified [custom tracking domain](./mailboxes.mdx#c
 
 The page speaks the recipient's language. It follows the language their browser asks for, in any of the [tagging languages](./inbox-tagging.mdx#tagging-languages) (German, French, Japanese, Arabic and the rest, with Traditional Chinese for Taiwan and Hong Kong), and falls back to English for a language it does not have. Right-to-left languages read right to left. Nothing about this is a setting: a German recipient reads German whatever language your workspace or campaign is in.
 
-Without a custom domain the link stays on the instance's own API address. Either way it is the sender's infrastructure, not a third party's, and the recipient's opt-out reaches the same suppression list.
+Without a custom domain the link stays on the instance's own public API address. Either way it is the sender's infrastructure, not a third party's, and the recipient's opt-out reaches the same suppression list.
 
 Unsubscribe links travel with a [workspace export](./workspace-export-import.mdx), in the Campaigns group, so moving to another instance does not break a link someone is still holding. Keep serving the tracking domain they were minted on, or they arrive at a host that no longer answers.
 
@@ -196,11 +196,11 @@ These are the workspace's rules. A campaign follows them unless it has its own, 
 
 ## Self-hosting
 
-Unsubscribe links are served by the API process on the origin in `API_PUBLIC_URL`, so that variable must be set to an address recipients can reach. Leaving it unset does not disable the link: the backend falls back to its own listen address, `API_HOST`, whose default wildcard bind resolves to `http://localhost:8080`. Every opt-out in every campaign email then points at an address only the backend's own machine can open.
+Unsubscribe links are served by the API process on the origin in `API_PUBLIC_URL`, so that variable must be set to an address recipients can reach. Leaving it unset makes the backend fall back to its own listen address, `API_HOST`, whose default wildcard bind resolves to `http://localhost:8080`. A localhost or otherwise private origin is never written into campaign mail: no unsubscribe link is minted, link mode falls back to the reply opt-out line, and the `List-Unsubscribe` header is left off. A campaign that also turns the opt-out line off is flagged in preflight because its recipients would have no working way out.
 
 A link minted today is a row in the database, so it survives a secret rotation and travels with a workspace export. Links minted before short tickets existed carry the whole claim inside the token, signed under `AUTH_SECRET`: those are still honoured, and rotating that secret invalidates the ones still in inboxes.
 
-Nothing in a campaign email points at warmbly.com. The opt-out address, the tracking pixel and every wrapped link are built from your own `API_PUBLIC_URL` and `TRACKING_DOMAIN`, and a workspace on your instance that verifies its own tracking domain gets the opt-out on that domain instead. A workspace's verified domain is a CNAME to your `TRACKING_DOMAIN`, so the tracking service serves the unsubscribe routes as well as the pixel and click tickets: an install running [core only](../development/install.mdx) has no tracking service, keeps `TRACKING_DOMAIN` unset, and serves every opt-out from the API address.
+Nothing in a campaign email points at warmbly.com. The opt-out address, the tracking pixel and every wrapped link are built from your own `API_PUBLIC_URL` and `TRACKING_DOMAIN`, and a workspace on your instance that verifies its own tracking domain gets the opt-out on that domain instead. A workspace's verified domain is a CNAME to your `TRACKING_DOMAIN`, so the tracking service serves the unsubscribe routes as well as the pixel and click tickets: an install running [core only](../development/install.mdx) has no tracking service, keeps `TRACKING_DOMAIN` unset, and serves every opt-out from the API address when that address is public.
 
 One-click (`List-Unsubscribe-Post`) is attached only when the link is `https`. An instance reachable over plain HTTP still sends the plain `List-Unsubscribe` header, because a provider POSTing an opt-out to an `http` address either refuses it or sends the token in the clear.
 

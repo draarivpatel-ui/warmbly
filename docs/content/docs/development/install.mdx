@@ -15,7 +15,7 @@ Add `--wizard` and it asks the questions a config reference cannot ask for you.
 curl -fsSL https://warmbly.com/install.sh | sh -s -- --wizard
 ```
 
-You do not have to remember the flag. A fresh install with a terminal in front of it and no hostname given asks whether to configure itself before it writes anything, because the alternative is an instance on `localhost`: a dashboard, a tracking host and an unsubscribe address that work from that machine and nowhere else, all of which end up inside campaign mail. Answer no and it says so plainly and carries on. `--assume-yes`, `--host`, `WARMBLY_HOST` and a re-run over an existing install all skip the question, because each of them already answered it.
+You do not have to remember the flag. A fresh install with a terminal in front of it and no hostname given asks whether to configure itself before it writes anything, because the alternative is an instance on `localhost`: a dashboard and tracking host that work from that machine and nowhere else, and no recipient unsubscribe link. Answer no and it says so plainly and carries on. `--assume-yes`, `--host`, `WARMBLY_HOST` and a re-run over an existing install all skip the question, because each of them already answered it.
 
 <Callout title="Before you self-host">
 Self-hosting is for experienced operators. Warmbly provides no support for self-hosted instances; the community helps on [Discord](https://dc.warmbly.com). Warmup between an instance's own mailboxes works but is not effective. For a warmup pool of thousands of real mailboxes, use Warmbly Cloud on [app.warmbly.com](https://app.warmbly.com), which means keeping those mailboxes in a hosted workspace on a paid plan: Warmbly Cloud no longer links new self-hosted instances. A new instance registers its own [Google and Microsoft OAuth apps](./deployment-guide.mdx#connect-mailboxes) and serves its own [root redirects](../guides/sending-domains.mdx#root-redirects).
@@ -216,7 +216,7 @@ The first owner, either as a printed claim link or unattended from `WARMBLY_BOOT
 
 ### Footprint
 
-Everything, or core only (no tracking pixel, no websockets, no hosted forms, no portal). Core only leaves `TRACKING_DOMAIN`, `FORMS_DOMAIN` and `PORTAL_DOMAIN` unset, because naming a host nothing answers on is worse than naming none: campaign mail would ship links and an opt-out address pointing at a name that does not resolve. Sending still works, without open and click tracking, and every [unsubscribe link](../guides/unsubscribe.mdx) is served from `API_PUBLIC_URL`. Client connect links and shared reports are refused without the portal.
+Everything, or core only (no tracking pixel, no websockets, no hosted forms, no portal). Core only leaves `TRACKING_DOMAIN`, `FORMS_DOMAIN` and `PORTAL_DOMAIN` unset, because naming a host nothing answers on is worse than naming none: campaign mail would ship tracked links pointing at a name that does not resolve. Sending still works, without open and click tracking, and every [unsubscribe link](../guides/unsubscribe.mdx) is served from `API_PUBLIC_URL` when that address is public. Client connect links and shared reports are refused without the portal.
 
 Ports are checked for collisions before anything is written. Last, the update check, which is one outbound call to the GitHub releases API and the only outbound call this instance makes on its own. There is no telemetry in Warmbly.
 

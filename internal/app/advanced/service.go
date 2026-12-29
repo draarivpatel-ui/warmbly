@@ -29,6 +29,7 @@ import (
 	"github.com/warmbly/warmbly/internal/app/inboxtag"
 	"github.com/warmbly/warmbly/internal/app/listgate"
 	"github.com/warmbly/warmbly/internal/app/replyclassify"
+	"github.com/warmbly/warmbly/internal/app/unsublink"
 	warmupapp "github.com/warmbly/warmbly/internal/app/warmup"
 	"github.com/warmbly/warmbly/internal/errx"
 	"github.com/warmbly/warmbly/internal/models"
@@ -233,8 +234,11 @@ type service struct {
 	// attachmentRepo lets preflight weigh attachments as the send path does.
 	// Optional/nil-safe: without it the content check scores none.
 	attachmentRepo repository.AttachmentRepository
-	notifier       Notifier
-	realtime       ReplyRealtimePublisher
+	// unsubLinks and optOutOrigin let preflight judge the exact link the send path mints.
+	unsubLinks   *unsublink.Signer
+	optOutOrigin OptOutOriginResolver
+	notifier     Notifier
+	realtime     ReplyRealtimePublisher
 	// evidence teaches verification what replies and bounces showed.
 	evidence         EvidenceRecorder
 	automationRunner AutomationRunner
@@ -2778,10 +2782,14 @@ func (s *service) RunPreflight(ctx context.Context, organizationID, campaignID u
 		checks = append(checks, check)
 	}
 
+	linkAll, linkSome, linkChecked := true, true, true
 	if settings.Preflight.CheckUnsubscribeHeader {
 		optOut := settings.Unsubscribe.Effective(campaign.UnsubscribeMode)
 		bodyOptOut := optOut.Mode != models.UnsubscribeModeOff
-		pass := campaign.UnsubscribeHeader || bodyOptOut
+		if (campaign.UnsubscribeHeader && !bodyOptOut) || campaign.TextOnly {
+			linkAll, linkSome, linkChecked = s.publicOptOutLinks(ctx, campaign)
+		}
+		pass := (campaign.UnsubscribeHeader && linkAll) || bodyOptOut
 		check := models.PreflightCheckResult{
 			Key:      "unsubscribe_header",
 			Passed:   pass,
@@ -2789,6 +2797,14 @@ func (s *service) RunPreflight(ctx context.Context, organizationID, campaignID u
 			Message:  "Recipients have a way to opt out.",
 		}
 		switch {
+		case !pass && campaign.UnsubscribeHeader && !linkChecked:
+			check.Message = "Preflight could not check whether this campaign's unsubscribe links are reachable, and the opt-out line is off."
+			check.Remediation = "Re-run preflight, or turn the reply opt-out line on before sending."
+			recommendations = append(recommendations, "Give recipients a way to opt out.")
+		case !pass && campaign.UnsubscribeHeader:
+			check.Message = "Warmbly cannot mint a public unsubscribe link, and the opt-out line is off."
+			check.Remediation = "Set API_PUBLIC_URL to a public address or verify a public tracking domain, or turn the reply opt-out line on."
+			recommendations = append(recommendations, "Give recipients a working way to opt out.")
 		case !pass:
 			check.Message = "Recipients have no way to opt out: the unsubscribe header and the opt-out line are both off."
 			check.Remediation = "Turn the opt-out line back on in Settings > Sending or on the campaign, or enable the unsubscribe header."
@@ -2805,7 +2821,7 @@ func (s *service) RunPreflight(ctx context.Context, organizationID, campaignID u
 	// in-body opt-out link prints its whole address in the copy. The
 	// List-Unsubscribe header does the same job and the reader never sees it.
 	if settings.Preflight.CheckUnsubscribeHeader && campaign.TextOnly {
-		checks = append(checks, s.plainTextOptOutCheck(ctx, campaign, settings.Unsubscribe, &recommendations))
+		checks = append(checks, s.plainTextOptOutCheck(ctx, campaign, settings.Unsubscribe, linkSome, linkChecked, &recommendations))
 	}
 
 	if settings.Preflight.CheckTrackingDomain && (campaign.OpenTracking || campaign.LinkTracking) {
@@ -3076,10 +3092,13 @@ func worstStepContentScore(seqs []models.Sequence, attachmentsFor func(models.Se
 }
 
 // plainTextOptOutCheck reports whether a plain-text-only campaign is putting the
-// opt-out link in the body. Link mode is decided by the settings alone; only a
+// opt-out link in the body. Link mode needs a link that can be minted; only a
 // hand-placed variable needs the steps, and a step list it could not read
 // reports as FAILED, not passed, like every other check that cannot run.
-func (s *service) plainTextOptOutCheck(ctx context.Context, campaign *models.Campaign, unsub models.UnsubscribeSettings, recommendations *[]string) models.PreflightCheckResult {
+func (s *service) plainTextOptOutCheck(ctx context.Context, campaign *models.Campaign, unsub models.UnsubscribeSettings, linkSome, linkChecked bool, recommendations *[]string) models.PreflightCheckResult {
+	if linkChecked && !linkSome {
+		return plainTextOptOutResult("")
+	}
 	where := ""
 	if unsub.Effective(campaign.UnsubscribeMode).Mode == models.UnsubscribeModeLink {
 		where = "the opt-out line is set to Unsubscribe link"
@@ -3303,3 +3322,19 @@ type AttachmentAware interface {
 
 // main attaches this by type assertion, which fails silently, so pin it here.
 var _ AttachmentAware = (*service)(nil)
+
+// WireUnsubscribeLinks attaches the exact signer and origin choice the send path uses.
+func (s *service) WireUnsubscribeLinks(signer *unsublink.Signer, resolve OptOutOriginResolver) {
+	s.unsubLinks = signer
+	s.optOutOrigin = resolve
+}
+
+// OptOutOriginResolver is the send path's verified-tracking-domain choice.
+type OptOutOriginResolver func(account *models.Email, campaign *models.Campaign) string
+
+// UnsubscribeLinkAware is the optional capability preflight uses to judge links.
+type UnsubscribeLinkAware interface {
+	WireUnsubscribeLinks(signer *unsublink.Signer, resolve OptOutOriginResolver)
+}
+
+var _ UnsubscribeLinkAware = (*service)(nil)

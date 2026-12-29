@@ -34,6 +34,9 @@ const unsubscribePathMarker = unsublink.Path
 // The ticket is per recipient per campaign and reused, so every step of a
 // sequence carries the same address.
 func (s *tasksService) mintUnsubscribeLink(ctx context.Context, origin string, orgID, campaignID, contactID uuid.UUID) string {
+	if s.unsubLinks == nil || !s.unsubLinks.CanMintOn(origin) {
+		return ""
+	}
 	now := time.Now()
 	if s.unsubTickets != nil {
 		if token, err := unsublink.NewTicket(); err == nil {

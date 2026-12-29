@@ -84,6 +84,11 @@ func resolveOptOutOrigin(account *models.Email, campaign *models.Campaign) strin
 	return origin
 }
 
+// ResolveOptOutOrigin exposes the send path's opt-out origin choice for preflight wiring.
+func ResolveOptOutOrigin(account *models.Email, campaign *models.Campaign) string {
+	return resolveOptOutOrigin(account, campaign)
+}
+
 // MailboxTrackingHost is the host a direct (non-campaign) send tracks through.
 // Same rules as a campaign send with no campaign-level override: the mailbox's
 // own verified domain, else this install's host.

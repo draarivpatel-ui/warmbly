@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
@@ -287,11 +286,10 @@ func (c *Client) writeMixedBody(msg *bytes.Buffer, headers map[string]string, bo
 		if mimeType == "" {
 			mimeType = "application/octet-stream"
 		}
-		fn := mime.QEncoding.Encode("utf-8", a.Filename)
 		part, _ := mixed.CreatePart(textproto.MIMEHeader{
-			"Content-Type":              {fmt.Sprintf("%s; name=%q", mimeType, fn)},
+			"Content-Type":              {mimeType + mailhdr.MediaParameter("name", a.Filename)},
 			"Content-Transfer-Encoding": {"base64"},
-			"Content-Disposition":       {fmt.Sprintf("attachment; filename=%q", fn)},
+			"Content-Disposition":       {"attachment" + mailhdr.MediaParameter("filename", a.Filename)},
 		})
 		writeBase64Wrapped(part, a.Data)
 	}

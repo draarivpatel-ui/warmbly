@@ -623,7 +623,7 @@ Every campaign has a **⋯** menu, on its row in the list and in the header of i
 
 ## Campaign attachments
 
-Attach a file to one step in its composer, or upload a campaign-wide file through the API. Each file must contain between 1 byte and 15 MiB. Warmbly checks a new upload's bytes against its final filename extension, chooses the outgoing file type from the content, and keeps the original bytes.
+Attach a file to one step in its composer, or upload a campaign-wide file through the API. Each file must contain between 1 byte and 15 MiB. Warmbly checks a new upload's bytes against its final filename extension, chooses the outgoing file type from the content, and keeps the original bytes. Filenames with accents or other non-ASCII characters are sent in the standard MIME extended-parameter form, so compatible mail readers can show the original name. The file type already stored with an attachment is not rewritten.
 
 | Extensions | Supported content and limits |
 | --- | --- |

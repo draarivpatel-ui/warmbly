@@ -26,6 +26,11 @@ func Subject(s string) string {
 	return mime.QEncoding.Encode("utf-8", s)
 }
 
+// MediaParameter encodes one MIME parameter without changing the media type.
+func MediaParameter(key, value string) string {
+	return strings.TrimPrefix(mime.FormatMediaType("x/x", map[string]string{key: value}), "x/x")
+}
+
 // ReplySubject is the subject a reply carries: "Re: " once, never stacked.
 func ReplySubject(subject string) string {
 	s := strings.TrimSpace(subject)

@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
-	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
 	"net/textproto"
@@ -97,11 +96,10 @@ func buildMIME(hdrs []hdr, bodyPlain, bodyHTML string, attachments []Attachment)
 		if mimeType == "" {
 			mimeType = "application/octet-stream"
 		}
-		fn := mime.QEncoding.Encode("utf-8", a.Filename)
 		part, perr := mixed.CreatePart(textproto.MIMEHeader{
-			"Content-Type":              {fmt.Sprintf("%s; name=%q", mimeType, fn)},
+			"Content-Type":              {mimeType + mailhdr.MediaParameter("name", a.Filename)},
 			"Content-Transfer-Encoding": {"base64"},
-			"Content-Disposition":       {fmt.Sprintf("attachment; filename=%q", fn)},
+			"Content-Disposition":       {"attachment" + mailhdr.MediaParameter("filename", a.Filename)},
 		})
 		if perr != nil {
 			return nil, perr

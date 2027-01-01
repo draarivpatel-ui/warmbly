@@ -58,7 +58,7 @@ func TestBuildMIME_Attachment(t *testing.T) {
 	if !strings.Contains(s, "multipart/mixed") {
 		t.Error("attachment message must be multipart/mixed")
 	}
-	if !strings.Contains(s, `filename="f.txt"`) {
+	if !strings.Contains(s, `filename=f.txt`) {
 		t.Error("attachment filename missing")
 	}
 }
